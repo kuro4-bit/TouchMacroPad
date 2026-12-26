@@ -1,0 +1,16 @@
+{
+  "name": "touch-macro-pad",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "qrcode-generator": "2.0.4",
+    "ws": "8.23.4"
+  }
+}

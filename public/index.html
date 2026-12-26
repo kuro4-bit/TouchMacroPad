@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0c111c">
+    <title>Touch Macro Pad</title>
+    <link rel="stylesheet" href="/pad.css">
+    <script src="/pad.js" defer></script>
+  </head>
+  <body>
+    <main class="panel">
+      <header class="toolbar">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true"></span>
+          <h1>Touch Macro Pad</h1>
+        </div>
+        <div class="tools">
+          <span class="connection" id="connection" data-state="waiting" role="status">
+            Đang kết nối
+          </span>
+          <button class="fullscreen" id="fullscreen" type="button" aria-label="Toàn màn hình" hidden>
+            <span class="corner-icon" aria-hidden="true"></span>
+          </button>
+        </div>
+      </header>
+
+      <section class="keys" id="keys" aria-label="Thao tác trên Windows">
+        <button class="key key-zed" type="button" data-action="open_zed" disabled>
+          <span class="key-icon zed-icon" aria-hidden="true">Z</span>
+          <span class="key-copy"><strong>Mở Zed</strong><small class="key-note"></small></span>
+        </button>
+        <button class="key key-zed" type="button" data-action="open_project" disabled>
+          <span class="key-icon" aria-hidden="true"><span class="folder-icon"></span></span>
+          <span class="key-copy"><strong>Thư mục dự án</strong><small class="key-note"></small></span>
+        </button>
+        <button class="key key-capture" type="button" data-action="capture_region" disabled>
+          <span class="key-icon" aria-hidden="true"><span class="corner-icon"></span></span>
+          <span class="key-copy"><strong>Chụp vùng chọn</strong><small class="key-note"></small></span>
+        </button>
+        <button class="key key-audio" type="button" data-action="mute_mic" disabled>
+          <span class="key-icon" aria-hidden="true"><span class="mic-icon"></span></span>
+          <span class="key-copy"><strong>Tắt/bật mic</strong><small class="key-note"></small></span>
+        </button>
+        <button class="key key-audio" type="button" data-action="volume_down" disabled>
+          <span class="key-icon symbol-icon" aria-hidden="true">−</span>
+          <span class="key-copy"><strong>Giảm âm lượng</strong><small class="key-note"></small></span>
+        </button>
+        <button class="key key-audio" type="button" data-action="volume_up" disabled>
+          <span class="key-icon symbol-icon" aria-hidden="true">+</span>
+          <span class="key-copy"><strong>Tăng âm lượng</strong><small class="key-note"></small></span>
+        </button>
+        <button class="key key-audio" type="button" data-action="mute_speakers" disabled>
+          <span class="key-icon" aria-hidden="true"><span class="speaker-icon"></span></span>
+          <span class="key-copy"><strong>Tắt/bật loa</strong><small class="key-note"></small></span>
+        </button>
+        <button class="key key-audio" type="button" data-action="play_pause" disabled>
+          <span class="key-icon" aria-hidden="true"><span class="play-icon"></span></span>
+          <span class="key-copy"><strong>Phát/tạm dừng</strong><small class="key-note"></small></span>
+        </button>
+        <button class="key key-zed" type="button" data-action="open_remote_desktop" disabled>
+          <span class="key-icon" aria-hidden="true"><span class="desktop-icon remote-icon"></span></span>
+          <span class="key-copy"><strong>Remote Desktop</strong><small class="key-note"></small></span>
+        </button>
+        <button class="key key-zed" type="button" data-action="show_desktop" disabled>
+          <span class="key-icon" aria-hidden="true"><span class="desktop-icon"></span></span>
+          <span class="key-copy"><strong>Hiện desktop</strong><small class="key-note"></small></span>
+        </button>
+        <button class="key key-zed" type="button" data-action="open_explorer" disabled>
+          <span class="key-icon" aria-hidden="true"><span class="folder-icon explorer-icon"></span></span>
+          <span class="key-copy"><strong>File Explorer</strong><small class="key-note"></small></span>
+        </button>
+        <button class="key key-lock" type="button" data-action="lock_pc" disabled>
+          <span class="key-icon" aria-hidden="true"><span class="lock-icon"></span></span>
+          <span class="key-copy"><strong>Khóa máy</strong><small class="key-note">Giữ để khóa</small></span>
+        </button>
+      </section>
+
+      <section class="pair-card" id="pairing" aria-labelledby="pair-title" hidden>
+        <h2 id="pair-title">Ghép nối với PC</h2>
+        <p>Nhập mã 6 chữ số đang hiển thị trong cửa sổ Touch Macro Pad trên Windows.</p>
+        <form id="pair-form">
+          <label for="pair-code">Mã ghép nối</label>
+          <div class="pair-controls">
+            <input id="pair-code" name="code" type="text" inputmode="numeric"
+              pattern="[0-9]{6}" maxlength="6" autocomplete="off" required>
+            <button id="pair-button" type="submit">Kết nối</button>
+          </div>
+          <p class="pair-error" id="pair-error" role="status"></p>
+        </form>
+      </section>
+
+      <p class="feedback" id="feedback" role="status"></p>
+    </main>
+  </body>
+</html>
