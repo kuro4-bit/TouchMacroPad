@@ -2,8 +2,11 @@ import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
+import { configureButtons } from "./buttons.mjs";
+import { readPadConfig, watchPadConfig } from "./config.mjs";
+import { createEditor } from "./editor.mjs";
 import { phoneAddresses, renderPairingQr } from "./pairing-qr.mjs";
-import { readWindowsAudio, windowsActions } from "./windows/actions.mjs";
+import { readWindowsAudio } from "./windows/actions.mjs";
 
 const cookieName = "touch_pad_session";
 const assets = {
@@ -41,12 +44,15 @@ function json(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
-export async function createPad({ actions, code, token, readAudio }) {
+export async function createPad({ actions, bindings, buttons, code, token, readAudio, watchLayout, editor }) {
   const pages = new Map(await Promise.all(Object.entries(assets).map(async ([url, [file, type]]) => [
     url,
     { type, data: await readFile(new URL("../public/" + file, import.meta.url)) },
   ])));
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+  const paired = new Set();
+  let layout = { actions, bindings, buttons };
+  let configError = null;
   let invalidAttempts = 0;
   let retryAfter = 0;
   let actionRunning = false;
@@ -73,6 +79,15 @@ export async function createPad({ actions, code, token, readAudio }) {
 
     if (!validHost(request)) {
       json(response, 403, { error: "Hãy mở đúng địa chỉ IP hiển thị trên PC." });
+      return;
+    }
+    if (editor && (request.url === "/edit" || request.url.startsWith("/edit/"))) {
+      if (request.socket.localAddress !== "127.0.0.1" || request.socket.remoteAddress !== "127.0.0.1"
+          || (request.method !== "GET" && !sameOrigin(request))) {
+        json(response, 403, { error: "Hãy mở trang Chỉnh nút trên PC." });
+        return;
+      }
+      await editor(request, response, json);
       return;
     }
 
@@ -144,7 +159,10 @@ export async function createPad({ actions, code, token, readAudio }) {
         ws.close(4401, "Pairing required");
         return;
       }
-      ws.send(JSON.stringify({ type: "ready" }));
+      const active = layout;
+      paired.add(ws);
+      ws.once("close", () => paired.delete(ws));
+      ws.send(JSON.stringify({ type: "ready", bindings: active.bindings, buttons: active.buttons, configError }));
       let readingAudio = false;
       const refreshAudio = async () => {
         if (readingAudio) return;
@@ -157,6 +175,7 @@ export async function createPad({ actions, code, token, readAudio }) {
       };
       void refreshAudio();
       ws.on("message", async (message, binary) => {
+        if (ws.readyState !== WebSocket.OPEN) return;
         let data;
         try {
           data = binary ? null : JSON.parse(message.toString());
@@ -179,8 +198,12 @@ export async function createPad({ actions, code, token, readAudio }) {
             ws.send(JSON.stringify({ type: "result", id: data.id, ok, text, audio }));
           }
         };
-        if (typeof data.action !== "string" || !Object.hasOwn(actions, data.action)) {
+        if (typeof data.action !== "string" || !Object.hasOwn(active.actions, data.action)) {
           reply(false, "Thao tác không có trong Touch Macro Pad.");
+          return;
+        }
+        if (active.bindings?.[data.action] === "lock_pc" && data.confirmed !== true) {
+          reply(false, "Hãy tải lại trang nếu cần, rồi nhấn giữ nút để khóa máy.");
           return;
         }
         if (actionRunning) {
@@ -189,7 +212,7 @@ export async function createPad({ actions, code, token, readAudio }) {
         }
         actionRunning = true;
         try {
-          const result = await actions[data.action]();
+          const result = await active.actions[data.action]();
           if (typeof result === "string") reply(true, result);
           else reply(true, result.text, result.audio);
         } catch (error) {
@@ -211,7 +234,23 @@ export async function createPad({ actions, code, token, readAudio }) {
       client.ping();
     }
   }, 15000).unref();
-  server.on("close", () => clearInterval(heartbeat));
+  const stopWatching = watchLayout?.((updated) => {
+    layout = updated;
+    for (const client of paired) client.close(1012, "Layout updated");
+  }, (error) => {
+    if (error === configError) return;
+    configError = error;
+    if (error) console.error(error);
+    for (const client of paired) {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(JSON.stringify({ type: "config_status", error }));
+      }
+    }
+  });
+  server.on("close", () => {
+    clearInterval(heartbeat);
+    stopWatching?.();
+  });
   return server;
 }
 
@@ -236,11 +275,15 @@ export async function start() {
     throw new Error("PORT phải nằm trong khoảng từ 1 đến 65535.");
   }
   const code = String(randomInt(100000, 1000000));
+  const config = await readPadConfig();
   const server = await createPad({
-    actions: windowsActions,
+    ...configureButtons(config),
     code,
     token: await loadToken(),
     readAudio: readWindowsAudio,
+    editor: await createEditor(),
+    watchLayout: (apply, reportError) =>
+      watchPadConfig(config, (updated) => apply(configureButtons(updated)), reportError),
   });
   server.once("error", (error) => {
     console.error(error.code === "EADDRINUSE"
@@ -253,6 +296,7 @@ export async function start() {
     const [preferred, ...alternatives] = phoneAddresses(port);
     console.log("\nTouch Macro Pad");
     console.log("Thử trên PC: http://127.0.0.1" + suffix);
+    console.log("Chỉnh nút trên PC: http://127.0.0.1" + suffix + "/edit");
     for (const { name, url } of alternatives) {
       console.log("Địa chỉ khác (" + name + "): " + url);
     }

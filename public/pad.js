@@ -2,14 +2,11 @@
 
 const connection = document.getElementById("connection");
 const keys = document.getElementById("keys");
-const buttons = Array.from(keys.querySelectorAll("button"));
-const notes = new Map(buttons.map(function (button) {
-  return [button, button.querySelector(".key-note")];
-}));
+const buttons = [];
+const keyTemplate = document.getElementById("button-template").content.firstElementChild;
+const notes = new Map();
 const keyFeedback = new Map();
-const lockButton = keys.querySelector('[data-action="lock_pc"]');
-const micButton = keys.querySelector('[data-action="mute_mic"]');
-const speakerButton = keys.querySelector('[data-action="mute_speakers"]');
+const configError = document.getElementById("config-error");
 const feedback = document.getElementById("feedback");
 const pairing = document.getElementById("pairing");
 const pairForm = document.getElementById("pair-form");
@@ -17,6 +14,20 @@ const pairCode = document.getElementById("pair-code");
 const pairButton = document.getElementById("pair-button");
 const pairError = document.getElementById("pair-error");
 const fullscreen = document.getElementById("fullscreen");
+const appearances = new Map([
+  ["open_zed", ["key-zed", "zed-icon", "Z"]],
+  ["open_project", ["key-zed", "folder-icon"]],
+  ["capture_region", ["key-capture", "corner-icon"]],
+  ["mute_mic", ["key-audio", "mic-icon"]],
+  ["volume_down", ["key-audio", "symbol-icon", "−"]],
+  ["volume_up", ["key-audio", "symbol-icon", "+"]],
+  ["mute_speakers", ["key-audio", "speaker-icon"]],
+  ["play_pause", ["key-audio", "play-icon"]],
+  ["open_remote_desktop", ["key-zed", "desktop-icon remote-icon"]],
+  ["show_desktop", ["key-zed", "desktop-icon"]],
+  ["open_explorer", ["key-zed", "folder-icon explorer-icon"]],
+  ["lock_pc", ["key-lock", "lock-icon"]],
+]);
 
 let socket;
 let heartbeat;
@@ -29,12 +40,18 @@ let pending;
 let nextId = 0;
 let audio = { micMuted: null, output: null };
 let lockHold;
+let bindings;
+
+function actionFor(button) {
+  const slot = button.dataset.action;
+  return bindings && Object.prototype.hasOwnProperty.call(bindings, slot) ? bindings[slot] : slot;
+}
 
 function renderNote(button) {
   const current = keyFeedback.get(button);
   const note = notes.get(button);
   let text = "";
-  switch (button.dataset.action) {
+  switch (actionFor(button)) {
     case "mute_mic":
       text = audio.micMuted === null ? "Chưa rõ" : audio.micMuted ? "Mic đã tắt" : "Mic đang bật";
       break;
@@ -46,7 +63,7 @@ function renderNote(button) {
       text = audio.output ? (audio.output.muted ? "Loa tắt tiếng" : "Loa đang bật") : "Chưa rõ";
       break;
     case "lock_pc":
-      text = lockHold ? "Đang giữ…" : "Giữ để khóa";
+      text = lockHold && lockHold.button === button ? "Đang giữ…" : "Giữ để khóa";
       break;
   }
   text = (current && current.text) || text;
@@ -73,17 +90,52 @@ function updateAudio(values) {
   if (!values) return;
   Object.assign(audio, values);
   const speakerMuted = audio.output ? audio.output.muted : null;
-  [[micButton, audio.micMuted], [speakerButton, speakerMuted]].forEach(function (entry) {
-    const button = entry[0];
-    if (entry[1] === null) button.removeAttribute("aria-pressed");
-    else button.setAttribute("aria-pressed", String(entry[1]));
+  buttons.forEach(function (button) {
+    const action = actionFor(button);
+    const muted = action === "mute_mic" ? audio.micMuted : action === "mute_speakers" ? speakerMuted : null;
+    if (muted === null) button.removeAttribute("aria-pressed");
+    else button.setAttribute("aria-pressed", String(muted));
+    renderNote(button);
   });
-  buttons.forEach(renderNote);
 }
 
 function updateKeys() {
   keys.classList.toggle("ready", ready);
   buttons.forEach(function (button) { button.disabled = !ready || Boolean(pending); });
+}
+
+function setButtons(entries) {
+  buttons.splice(0).forEach(function (button) {
+    const state = keyFeedback.get(button);
+    if (state) clearTimeout(state.timer);
+    button.remove();
+    keyFeedback.delete(button);
+    notes.delete(button);
+  });
+  if (!Array.isArray(entries)) return;
+
+  const fragment = document.createDocumentFragment();
+  entries.forEach(function (entry) {
+    const button = keyTemplate.cloneNode(true);
+    const appearance = appearances.get(entry.appearance) || ["key-zed", "symbol-icon", "↗"];
+    const icon = button.querySelector(".key-icon");
+    button.classList.add(appearance[0]);
+    if (entry.icon || appearance[2]) {
+      icon.classList.add(entry.icon ? "symbol-icon" : appearance[1]);
+      icon.textContent = entry.icon || appearance[2];
+    } else {
+      const symbol = document.createElement("span");
+      symbol.className = appearance[1];
+      icon.appendChild(symbol);
+    }
+    button.dataset.action = entry.id;
+    button.querySelector("strong").textContent = entry.label;
+    notes.set(button, button.querySelector(".key-note"));
+    attachButton(button);
+    buttons.push(button);
+    fragment.appendChild(button);
+  });
+  keys.appendChild(fragment);
 }
 
 function status(state, text) {
@@ -94,6 +146,11 @@ function status(state, text) {
 function showFeedback(text, error) {
   feedback.dataset.error = String(Boolean(error));
   feedback.textContent = text;
+}
+
+function showConfigError(text) {
+  configError.textContent = text || "";
+  configError.hidden = !text;
 }
 
 function finishAction(state, note, message, values) {
@@ -149,11 +206,17 @@ function connect() {
     lastReply = Date.now();
     const data = JSON.parse(event.data);
     if (data.type === "ready") {
+      bindings = data.bindings;
+      setButtons(data.buttons);
       ready = true;
       retryDelay = 1000;
       status("ready", "Đã kết nối");
-      if (feedback.dataset.error === "true") showFeedback("");
+      showConfigError(data.configError);
+      showFeedback(buttons.length ? "" : "Danh sách nút đang trống. Bạn có thể thêm nút trong pad.config.json.");
+      updateAudio(audio);
       updateKeys();
+    } else if (data.type === "config_status") {
+      showConfigError(data.error);
     } else if (data.type === "audio_state") {
       updateAudio(data.audio);
     } else if (data.type === "result" && pending && pending.id === data.id) {
@@ -170,6 +233,9 @@ function connect() {
       keys.hidden = true;
       pairing.hidden = false;
       status("waiting", "Chưa ghép nối");
+    } else if (event.code === 1012) {
+      status("waiting", "Đang cập nhật");
+      connect();
     } else {
       status("offline", "Mất kết nối");
       reconnect();
@@ -206,7 +272,7 @@ pairForm.addEventListener("submit", function (event) {
   });
 });
 
-function sendAction(button) {
+function sendAction(button, confirmed) {
   if (!ready || pending || !socket || socket.readyState !== WebSocket.OPEN) return;
   cancelLockHold();
   if (socket.bufferedAmount || Date.now() - lastReply > 7000) {
@@ -228,69 +294,75 @@ function sendAction(button) {
   showKeyFeedback(button, "pending", "Đang gửi…");
   showFeedback("");
   updateKeys();
-  socket.send(JSON.stringify({ type: "action", id: id, action: button.dataset.action }));
+  socket.send(JSON.stringify({ type: "action", id: id, action: button.dataset.action, confirmed: confirmed }));
 }
 
 function cancelLockHold() {
   if (!lockHold) return;
+  const button = lockHold.button;
   clearTimeout(lockHold.timer);
   lockHold = null;
-  lockButton.classList.remove("holding");
-  renderNote(lockButton);
+  button.classList.remove("holding");
+  renderNote(button);
 }
 
-function startLockHold(trigger) {
-  if (lockHold || !ready || pending) return;
+function startLockHold(button, trigger) {
+  if (lockHold || !ready || pending || actionFor(button) !== "lock_pc") return;
   lockHold = {
+    button: button,
     trigger: trigger,
-    timer: setTimeout(function () { sendAction(lockButton); }, 700),
+    timer: setTimeout(function () { sendAction(button, true); }, 700),
   };
-  const previous = keyFeedback.get(lockButton);
+  const previous = keyFeedback.get(button);
   if (previous) {
     clearTimeout(previous.timer);
-    keyFeedback.delete(lockButton);
-    delete lockButton.dataset.feedback;
+    keyFeedback.delete(button);
+    delete button.dataset.feedback;
   }
-  lockButton.classList.add("holding");
-  renderNote(lockButton);
+  button.classList.add("holding");
+  renderNote(button);
 }
 
-buttons.forEach(function (button) {
-  if (button !== lockButton) {
-    button.addEventListener("click", function () { sendAction(button); });
-  }
-});
-
-lockButton.addEventListener("pointerdown", function (event) {
-  if (event.button === 0 && event.isPrimary) startLockHold(event.pointerId);
-});
-["pointerup", "pointerleave", "pointercancel", "lostpointercapture"].forEach(function (eventName) {
-  lockButton.addEventListener(eventName, function (event) {
-    if (lockHold && lockHold.trigger === event.pointerId) cancelLockHold();
+function attachButton(button) {
+  button.addEventListener("pointerdown", function (event) {
+    if (event.button === 0 && event.isPrimary) startLockHold(button, event.pointerId);
   });
-});
-lockButton.addEventListener("pointermove", function (event) {
-  if (!lockHold || lockHold.trigger !== event.pointerId) return;
-  const area = lockButton.getBoundingClientRect();
-  if (event.clientX < area.left || event.clientX > area.right ||
-      event.clientY < area.top || event.clientY > area.bottom) cancelLockHold();
-});
-lockButton.addEventListener("contextmenu", function (event) { event.preventDefault(); });
-lockButton.addEventListener("keydown", function (event) {
-  if (event.key !== " " && event.key !== "Enter") return;
-  event.preventDefault();
-  if (!event.repeat) startLockHold(event.key);
-});
-lockButton.addEventListener("keyup", function (event) {
-  if (event.key !== " " && event.key !== "Enter") return;
-  event.preventDefault();
-  if (lockHold && lockHold.trigger === event.key) cancelLockHold();
-});
-lockButton.addEventListener("blur", cancelLockHold);
-lockButton.addEventListener("click", function (event) {
-  if ((event.detail === 0 || !window.PointerEvent) && ready && !pending
-      && window.confirm("Khóa máy tính ngay?")) sendAction(lockButton);
-});
+  ["pointerup", "pointerleave", "pointercancel", "lostpointercapture"].forEach(function (eventName) {
+    button.addEventListener(eventName, function (event) {
+      if (lockHold && lockHold.button === button && lockHold.trigger === event.pointerId) cancelLockHold();
+    });
+  });
+  button.addEventListener("pointermove", function (event) {
+    if (!lockHold || lockHold.button !== button || lockHold.trigger !== event.pointerId) return;
+    const area = button.getBoundingClientRect();
+    if (event.clientX < area.left || event.clientX > area.right ||
+        event.clientY < area.top || event.clientY > area.bottom) cancelLockHold();
+  });
+  button.addEventListener("contextmenu", function (event) {
+    if (actionFor(button) === "lock_pc") event.preventDefault();
+  });
+  button.addEventListener("keydown", function (event) {
+    if (actionFor(button) !== "lock_pc" || (event.key !== " " && event.key !== "Enter")) return;
+    event.preventDefault();
+    if (!event.repeat) startLockHold(button, event.key);
+  });
+  button.addEventListener("keyup", function (event) {
+    if (actionFor(button) !== "lock_pc" || (event.key !== " " && event.key !== "Enter")) return;
+    event.preventDefault();
+    if (lockHold && lockHold.button === button && lockHold.trigger === event.key) cancelLockHold();
+  });
+  button.addEventListener("blur", function () {
+    if (lockHold && lockHold.button === button) cancelLockHold();
+  });
+  button.addEventListener("click", function (event) {
+    if (actionFor(button) !== "lock_pc") {
+      sendAction(button);
+    } else if ((event.detail === 0 || !window.PointerEvent) && ready && !pending
+        && window.confirm("Khóa máy tính ngay?")) {
+      sendAction(button, true);
+    }
+  });
+}
 
 window.addEventListener("offline", function () {
   disconnect();

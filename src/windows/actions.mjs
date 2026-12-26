@@ -1,20 +1,17 @@
 import { spawn } from "node:child_process";
 import { statSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { projectRoot, readPadConfig } from "../config.mjs";
 
-const projectRootUrl = new URL("../../", import.meta.url);
-const projectRoot = fileURLToPath(projectRootUrl);
-const projectConfig = new URL("pad.config.json", projectRootUrl);
 const systemRoot = process.env.SystemRoot || "C:\\Windows";
 const system32 = join(systemRoot, "System32");
 
 function launch(executable, args, failure, success) {
   return new Promise((resolveLaunch, reject) => {
     const child = spawn(executable, args, { detached: true, stdio: "ignore" });
-    child.once("error", () => reject(new Error(failure)));
+    child.once("error", (cause) => reject(new Error(failure, { cause })));
     child.once("spawn", () => {
       child.unref();
       resolveLaunch(success);
@@ -39,27 +36,48 @@ function openZed() {
 
 function openExplorer(path) {
   return launch(join(systemRoot, "explorer.exe"), path ? [path] : [],
-    "Không mở được File Explorer.", path ? "Đã mở thư mục dự án." : "Đã gửi yêu cầu mở File Explorer.");
+    "Không mở được File Explorer.", path ? "Đã gửi yêu cầu mở thư mục." : "Đã gửi yêu cầu mở File Explorer.");
+}
+
+function openFolder(path, missing = "Thư mục không tồn tại. Hãy kiểm tra pad.config.json trên PC.") {
+  const folder = resolve(projectRoot, path);
+  if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new Error(missing);
+  return openExplorer(folder);
+}
+
+async function openApp(path, args) {
+  const localPath = resolve(projectRoot, path);
+  const failure = "Không mở được " + path + ". Hãy kiểm tra tên hoặc đường dẫn .exe trên PC.";
+  const success = "Đã gửi yêu cầu mở " + path.split(/[\\/]/).at(-1) + ".";
+  if (/[\\/:]/.test(path) || statSync(localPath, { throwIfNoEntry: false })?.isFile()) {
+    return launch(localPath, args, failure, success);
+  }
+  try {
+    return await launch(path, args, failure, success);
+  } catch (error) {
+    if (error.cause?.code !== "ENOENT") throw error;
+    const name = Buffer.from(path, "utf8").toString("base64");
+    const registered = await callWindows("app_path:" + name, failure);
+    if (!registered) throw error;
+    return launch(Buffer.from(registered, "base64").toString("utf8"), args, failure, success);
+  }
+}
+
+function openRemoteDesktop(path) {
+  const file = path && resolve(projectRoot, path);
+  if (file && !statSync(file, { throwIfNoEntry: false })?.isFile()) {
+    throw new Error("File .rdp không tồn tại. Hãy kiểm tra pad.config.json trên PC.");
+  }
+  return launch(join(system32, "mstsc.exe"), file ? [file] : [],
+    "Không mở được Remote Desktop Connection.", "Đã gửi yêu cầu mở Remote Desktop.");
 }
 
 async function openProject() {
-  let config;
-  try {
-    const contents = await readFile(projectConfig, "utf8");
-    config = JSON.parse(contents.replace(/^\uFEFF/, ""));
-  } catch (error) {
-    if (error.code !== "ENOENT") throw new Error("Không đọc được pad.config.json trên PC.");
-    config = {};
-  }
-  const configured = config?.projectFolder ?? ".";
+  const configured = (await readPadConfig()).projectFolder ?? ".";
   if (typeof configured !== "string" || !configured.trim()) {
     throw new Error("Hãy đặt đường dẫn thư mục dự án trong pad.config.json.");
   }
-  const folder = resolve(projectRoot, configured.trim());
-  if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
-    throw new Error("Thư mục dự án không tồn tại. Hãy kiểm tra pad.config.json trên PC.");
-  }
-  return openExplorer(folder);
+  return openFolder(configured.trim(), "Thư mục dự án không tồn tại. Hãy kiểm tra pad.config.json trên PC.");
 }
 
 const nativeWorkerScript = [
@@ -161,8 +179,7 @@ function outputAction(action, message) {
 
 export const windowsActions = Object.freeze({
   open_zed: openZed,
-  open_remote_desktop: () => launch(join(system32, "mstsc.exe"), [],
-    "Không tìm thấy Remote Desktop Connection (mstsc.exe).", "Đã gửi yêu cầu mở Remote Desktop."),
+  open_remote_desktop: () => openRemoteDesktop(),
   open_project: openProject,
   capture_region: nativeAction("capture_region", "Đã gửi phím chụp. Kéo chuột trên PC để chọn vùng.",
     "Không gửi được phím chụp. Hãy thử Win + Shift + S trực tiếp trên PC."),
@@ -181,4 +198,20 @@ export const windowsActions = Object.freeze({
   open_explorer: () => openExplorer(),
   lock_pc: nativeAction("lock_pc", "Đã gửi yêu cầu khóa máy.",
     "Windows không nhận yêu cầu khóa. Hãy kiểm tra phiên đăng nhập trên PC."),
+});
+
+export const customWindowsActions = Object.freeze({
+  openApp,
+  openFolder,
+  openRdp: openRemoteDesktop,
+  openStartApp: (appId) => launch(join(systemRoot, "explorer.exe"), ["shell:AppsFolder\\" + appId],
+    "Không mở được ứng dụng từ menu Start.", "Đã gửi yêu cầu mở ứng dụng."),
+  openUrl: async (url) => {
+    await callWindows("open_url:" + url, "Không mở được trang trong trình duyệt mặc định.");
+    return "Đã gửi yêu cầu mở trang web.";
+  },
+  hotkey: async (codes) => {
+    await callWindows("hotkey:" + codes.join(","), "Windows không nhận tổ hợp phím.");
+    return "Đã gửi tổ hợp phím.";
+  },
 });

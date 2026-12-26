@@ -25,56 +25,14 @@
         </div>
       </header>
 
-      <section class="keys" id="keys" aria-label="Thao tác trên Windows">
-        <button class="key key-zed" type="button" data-action="open_zed" disabled>
-          <span class="key-icon zed-icon" aria-hidden="true">Z</span>
-          <span class="key-copy"><strong>Mở Zed</strong><small class="key-note"></small></span>
+      <section class="keys" id="keys" aria-label="Thao tác trên Windows"></section>
+
+      <template id="button-template">
+        <button class="key" type="button" disabled>
+          <span class="key-icon" aria-hidden="true"></span>
+          <span class="key-copy"><strong></strong><small class="key-note"></small></span>
         </button>
-        <button class="key key-zed" type="button" data-action="open_project" disabled>
-          <span class="key-icon" aria-hidden="true"><span class="folder-icon"></span></span>
-          <span class="key-copy"><strong>Thư mục dự án</strong><small class="key-note"></small></span>
-        </button>
-        <button class="key key-capture" type="button" data-action="capture_region" disabled>
-          <span class="key-icon" aria-hidden="true"><span class="corner-icon"></span></span>
-          <span class="key-copy"><strong>Chụp vùng chọn</strong><small class="key-note"></small></span>
-        </button>
-        <button class="key key-audio" type="button" data-action="mute_mic" disabled>
-          <span class="key-icon" aria-hidden="true"><span class="mic-icon"></span></span>
-          <span class="key-copy"><strong>Tắt/bật mic</strong><small class="key-note"></small></span>
-        </button>
-        <button class="key key-audio" type="button" data-action="volume_down" disabled>
-          <span class="key-icon symbol-icon" aria-hidden="true">−</span>
-          <span class="key-copy"><strong>Giảm âm lượng</strong><small class="key-note"></small></span>
-        </button>
-        <button class="key key-audio" type="button" data-action="volume_up" disabled>
-          <span class="key-icon symbol-icon" aria-hidden="true">+</span>
-          <span class="key-copy"><strong>Tăng âm lượng</strong><small class="key-note"></small></span>
-        </button>
-        <button class="key key-audio" type="button" data-action="mute_speakers" disabled>
-          <span class="key-icon" aria-hidden="true"><span class="speaker-icon"></span></span>
-          <span class="key-copy"><strong>Tắt/bật loa</strong><small class="key-note"></small></span>
-        </button>
-        <button class="key key-audio" type="button" data-action="play_pause" disabled>
-          <span class="key-icon" aria-hidden="true"><span class="play-icon"></span></span>
-          <span class="key-copy"><strong>Phát/tạm dừng</strong><small class="key-note"></small></span>
-        </button>
-        <button class="key key-zed" type="button" data-action="open_remote_desktop" disabled>
-          <span class="key-icon" aria-hidden="true"><span class="desktop-icon remote-icon"></span></span>
-          <span class="key-copy"><strong>Remote Desktop</strong><small class="key-note"></small></span>
-        </button>
-        <button class="key key-zed" type="button" data-action="show_desktop" disabled>
-          <span class="key-icon" aria-hidden="true"><span class="desktop-icon"></span></span>
-          <span class="key-copy"><strong>Hiện desktop</strong><small class="key-note"></small></span>
-        </button>
-        <button class="key key-zed" type="button" data-action="open_explorer" disabled>
-          <span class="key-icon" aria-hidden="true"><span class="folder-icon explorer-icon"></span></span>
-          <span class="key-copy"><strong>File Explorer</strong><small class="key-note"></small></span>
-        </button>
-        <button class="key key-lock" type="button" data-action="lock_pc" disabled>
-          <span class="key-icon" aria-hidden="true"><span class="lock-icon"></span></span>
-          <span class="key-copy"><strong>Khóa máy</strong><small class="key-note">Giữ để khóa</small></span>
-        </button>
-      </section>
+      </template>
 
       <section class="pair-card" id="pairing" aria-labelledby="pair-title" hidden>
         <h2 id="pair-title">Ghép nối với PC</h2>
@@ -90,6 +48,7 @@
         </form>
       </section>
 
+      <p class="feedback" id="config-error" data-error="true" role="status" hidden></p>
       <p class="feedback" id="feedback" role="status"></p>
     </main>
   </body>

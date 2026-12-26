@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chỉnh nút · Touch Macro Pad</title>
+    <link rel="stylesheet" href="/edit/style.css">
+    <script src="/edit/app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="header-content">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Touch Macro Pad</div>
+        <a href="/">Mở bảng điều khiển <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
+    <main>
+      <div class="page-heading">
+        <h1>Chỉnh nút</h1>
+        <div class="save-controls">
+          <button id="reload" type="button" class="button secondary">Tải lại</button>
+          <button id="save" type="button" class="button primary" disabled>Lưu thay đổi</button>
+        </div>
+      </div>
+      <p id="status" class="status" role="status">Đang tải cấu hình…</p>
+
+      <div id="workspace" class="workspace" hidden>
+        <section class="panel list-panel" aria-labelledby="list-title">
+          <div class="panel-heading">
+            <div><h2 id="list-title">Danh sách nút</h2><p id="button-count"></p></div>
+            <button id="add" type="button" class="button secondary"><span aria-hidden="true">+</span> Thêm nút</button>
+          </div>
+          <ol id="button-list" aria-label="Thứ tự nút trên điện thoại"></ol>
+          <p id="empty-list" class="empty" hidden>Chọn Thêm nút để bắt đầu.</p>
+          <p class="list-hint">Kéo tay nắm để đổi thứ tự.</p>
+        </section>
+
+        <section class="panel details-panel" aria-labelledby="details-title">
+          <div class="panel-heading">
+            <div><h2 id="details-title">Chi tiết nút</h2><p id="selection-number"></p></div>
+            <div id="move-controls" class="move-controls" hidden>
+              <button id="move-up" type="button" class="button square" aria-label="Di chuyển nút lên" title="Di chuyển lên">↑</button>
+              <button id="move-down" type="button" class="button square" aria-label="Di chuyển nút xuống" title="Di chuyển xuống">↓</button>
+            </div>
+          </div>
+          <p id="no-selection" class="empty">Chọn một nút để chỉnh sửa.</p>
+          <form id="button-form" hidden>
+            <div class="name-fields">
+              <label>Tên hiển thị<input id="label-input" autocomplete="off"></label>
+              <label>Biểu tượng<input id="icon-input" autocomplete="off" placeholder="Tùy chọn"></label>
+            </div>
+            <label>Thao tác
+              <select id="action-type">
+                <option value="installed">Mở ứng dụng đã cài</option>
+                <option value="reference">Dùng thao tác có sẵn</option>
+                <option value="open_app">Mở file .exe</option>
+                <option value="open_folder">Mở thư mục</option>
+                <option value="open_rdp">Mở file Remote Desktop</option>
+                <option value="open_url">Mở trang web</option>
+                <option value="hotkey">Gửi phím tắt</option>
+              </select>
+            </label>
+            <div id="app-fields" class="field-group" hidden>
+              <label>Tìm ứng dụng<input id="app-search" type="search" placeholder="Ví dụ: Chrome hoặc Word" autocomplete="off"></label>
+              <select id="app-picker" size="4" aria-label="Ứng dụng đã cài"></select>
+              <p id="app-status" class="field-status" role="status"></p>
+            </div>
+            <label id="reference-field" hidden>Chọn thao tác<select id="action-reference"></select></label>
+            <div id="value-fields" class="field-group" hidden>
+              <label><span id="value-label"></span><input id="action-value" autocomplete="off"></label>
+              <label id="args-field" hidden>Đối số <span class="muted">(mỗi dòng một đối số)</span>
+                <textarea id="app-args" rows="2" spellcheck="false"></textarea>
+              </label>
+            </div>
+            <div class="form-footer">
+              <button id="delete" type="button" class="button danger">Xóa nút</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </main>
+    <template id="list-row">
+      <li class="list-row">
+        <span class="drag-handle" aria-hidden="true" title="Kéo để đổi thứ tự">⠿</span>
+        <button class="select-button" type="button">
+          <span class="row-icon" aria-hidden="true"></span>
+          <span class="row-copy"><strong class="row-name"></strong><small class="row-action"></small></span>
+        </button>
+      </li>
+    </template>
+  </body>
+</html>

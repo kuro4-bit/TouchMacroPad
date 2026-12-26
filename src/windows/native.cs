@@ -1,6 +1,10 @@
 using System;
+using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
+using Microsoft.Win32;
 
 public static class MacroPad {
     private const ushort LeftWindows = 0x5B;
@@ -65,6 +69,52 @@ public static class MacroPad {
 
     private static bool MediaKey(ushort key) {
         return Send(Key(key, Extended), Key(key, Extended | KeyUp));
+    }
+
+    private static bool SendHotkey(string encoded) {
+        string[] codes = encoded.Split(',');
+        if (codes.Length > 5) return false;
+
+        Input[] events = new Input[codes.Length * 2];
+        for (int index = 0; index < codes.Length; index++) {
+            ushort key;
+            if (!ushort.TryParse(codes[index], out key) || key < 1 || key > 254) return false;
+            uint flags = key == LeftWindows || (key >= 0x21 && key <= 0x28)
+                || (key >= 0x2C && key <= 0x2E) ? Extended : 0;
+            events[index] = Key(key, flags);
+            events[events.Length - 1 - index] = Key(key, flags | KeyUp);
+        }
+        return Send(events);
+    }
+
+    private static bool OpenUrl(string address) {
+        Uri url;
+        if (!Uri.TryCreate(address, UriKind.Absolute, out url)
+            || (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps)) return false;
+        using (Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true })) { }
+        return true;
+    }
+
+    private static string ResolveAppPath(string encodedName) {
+        string name = Encoding.UTF8.GetString(Convert.FromBase64String(encodedName));
+        if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+            || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return "";
+
+        const string AppPaths = @"Software\Microsoft\Windows\CurrentVersion\App Paths\";
+        foreach (RegistryHive hive in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine }) {
+            foreach (RegistryView view in new[] { RegistryView.Registry64, RegistryView.Registry32 }) {
+                using (RegistryKey root = RegistryKey.OpenBaseKey(hive, view))
+                using (RegistryKey entry = root.OpenSubKey(AppPaths + name)) {
+                    string path = entry == null ? null : entry.GetValue(null) as string;
+                    if (path == null) continue;
+                    path = path.Trim().Trim('"');
+                    if (Path.IsPathRooted(path) && File.Exists(path)) {
+                        return Convert.ToBase64String(Encoding.UTF8.GetBytes(path));
+                    }
+                }
+            }
+        }
+        return "";
     }
 
     [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
@@ -159,6 +209,13 @@ public static class MacroPad {
     }
 
     public static string Run(string action) {
+        const string Hotkey = "hotkey:", WebUrl = "open_url:", AppPath = "app_path:";
+        if (action.StartsWith(Hotkey, StringComparison.Ordinal))
+            return SendHotkey(action.Substring(Hotkey.Length)) ? "ok" : "failed";
+        if (action.StartsWith(WebUrl, StringComparison.Ordinal))
+            return OpenUrl(action.Substring(WebUrl.Length)) ? "ok" : "failed";
+        if (action.StartsWith(AppPath, StringComparison.Ordinal))
+            return ResolveAppPath(action.Substring(AppPath.Length));
         switch (action) {
             case "capture_region": return OpenCapture() ? "ok" : "failed";
             case "lock_pc": return LockWorkStation() ? "ok" : "failed";

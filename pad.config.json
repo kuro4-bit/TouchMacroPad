@@ -1,3 +1,82 @@
 {
-  "projectFolder": "."
+  "projectFolder": ".",
+  "actions": {
+    "word": {
+      "type": "open_app",
+      "path": "WINWORD.EXE"
+    },
+    "chrome": {
+      "type": "open_app",
+      "path": "chrome.exe"
+    }
+  },
+  "buttons": [
+    {
+      "label": "Mở Zed",
+      "action": "open_zed"
+    },
+    {
+      "label": "Thư mục dự án",
+      "action": "open_project"
+    },
+    {
+      "label": "Chụp vùng chọn",
+      "action": "capture_region"
+    },
+    {
+      "label": "Tắt/bật mic",
+      "action": "mute_mic"
+    },
+    {
+      "label": "Giảm âm lượng",
+      "action": "volume_down"
+    },
+    {
+      "label": "Tăng âm lượng",
+      "action": "volume_up"
+    },
+    {
+      "label": "Tắt/bật loa",
+      "action": "mute_speakers"
+    },
+    {
+      "label": "Phát/tạm dừng",
+      "action": "play_pause"
+    },
+    {
+      "label": "Remote Desktop",
+      "action": "open_remote_desktop"
+    },
+    {
+      "label": "Hiện desktop",
+      "action": "show_desktop"
+    },
+    {
+      "label": "File Explorer",
+      "action": "open_explorer"
+    },
+    {
+      "label": "Khóa máy",
+      "action": "lock_pc"
+    },
+    {
+      "label": "Mở Chrome",
+      "action": "chrome"
+    },
+    {
+      "label": "Mở Zalo",
+      "path": "Zalo.exe",
+      "type": "open_app"
+    },
+    {
+      "label": "Mở Youtube",
+      "type": "open_url",
+      "url": "https://www.youtube.com/"
+    },
+    {
+      "label": "Mở Github web",
+      "type": "open_url",
+      "url": "https://github.com/"
+    }
+  ]
 }

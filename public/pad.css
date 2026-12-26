@@ -112,9 +112,9 @@ h1 { font-size: 18px; margin: 0; letter-spacing: -0.025em; line-height: 1.2; }
 .key[aria-pressed="true"] { --accent: #ffc695; --key-bg: #392b31; --key-line: #634750; }
 .key[data-feedback="success"] { border-color: #7ae0bc; background: #193932; }
 .key[data-feedback="error"] { border-color: #f18a8d; background: #3a2630; }
-.key-lock { position: relative; overflow: hidden; -webkit-touch-callout: none; }
-.key-lock.holding { border-color: var(--accent); background: var(--key-bg); }
-.key-lock.holding::after {
+.key-lock, .key.holding { position: relative; overflow: hidden; -webkit-touch-callout: none; }
+.key.holding { border-color: var(--accent); background: var(--key-bg); }
+.key.holding::after {
   position: absolute;
   right: 0;
   bottom: 0;
@@ -130,7 +130,7 @@ h1 { font-size: 18px; margin: 0; letter-spacing: -0.025em; line-height: 1.2; }
   to { transform: scaleX(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .key-lock.holding::after { animation: none; }
+  .key.holding::after { animation: none; }
 }
 
 .key-icon {

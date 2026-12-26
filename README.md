@@ -1,21 +1,21 @@
 # Touch Macro Pad
 
-Dùng trình duyệt Android làm bảng điều khiển cho PC Windows qua Wi-Fi. Xoay ngang điện thoại để dùng lưới 4 cột × 3 hàng.
+Dùng trình duyệt Android làm bảng điều khiển cho PC Windows qua Wi-Fi. Xoay ngang điện thoại để xếp mỗi hàng 4 nút.
 
-| Nút trên điện thoại | Thao tác trên Windows |
-| --- | --- |
-| **Mở Zed** | Khởi chạy Zed đã cài trên PC. |
-| **Remote Desktop** | Mở hộp thoại Remote Desktop Connection để bạn chọn máy cần kết nối. |
-| **Thư mục dự án** | Mở đường dẫn `projectFolder` trong `pad.config.json`. |
-| **Chụp vùng chọn** | Gửi `Win + Shift + S`. Dùng chuột trên PC để kéo vùng muốn chụp. |
-| **Tắt/bật mic** | Đổi trạng thái tắt tiếng của thiết bị đầu vào mặc định và báo lại trên điện thoại. |
-| **Giảm âm lượng** | Gửi phím giảm âm lượng để Windows hiện thanh âm lượng trên màn hình PC. Nút trên điện thoại cập nhật phần trăm. |
-| **Tăng âm lượng** | Gửi phím tăng âm lượng để Windows hiện thanh âm lượng trên màn hình PC. Nút trên điện thoại cập nhật phần trăm. |
-| **Tắt/bật loa** | Đổi trạng thái tắt tiếng của thiết bị đầu ra mặc định. |
-| **Phát/tạm dừng** | Gửi phím media cho trình phát đang hoạt động trên Windows. |
-| **Hiện desktop** | Gửi `Win + D` để hiện desktop hoặc khôi phục cửa sổ. |
-| **File Explorer** | Mở File Explorer. |
-| **Khóa máy** | Giữ nút 0,7 giây để khóa phiên Windows đang đăng nhập. |
+| Nhãn mẫu | Tên thao tác | Thao tác mặc định |
+| --- | --- | --- |
+| **Mở Zed** | `open_zed` | Khởi chạy Zed đã cài trên PC. |
+| **Thư mục dự án** | `open_project` | Mở đường dẫn `projectFolder` trong `pad.config.json`. |
+| **Chụp vùng chọn** | `capture_region` | Gửi `Win + Shift + S`. Dùng chuột trên PC để kéo vùng muốn chụp. |
+| **Tắt/bật mic** | `mute_mic` | Đổi trạng thái tắt tiếng của thiết bị đầu vào mặc định và báo lại trên điện thoại. |
+| **Giảm âm lượng** | `volume_down` | Gửi phím giảm âm lượng để Windows hiện thanh âm lượng trên màn hình PC. Nút trên điện thoại cập nhật phần trăm. |
+| **Tăng âm lượng** | `volume_up` | Gửi phím tăng âm lượng để Windows hiện thanh âm lượng trên màn hình PC. Nút trên điện thoại cập nhật phần trăm. |
+| **Tắt/bật loa** | `mute_speakers` | Đổi trạng thái tắt tiếng của thiết bị đầu ra mặc định. |
+| **Phát/tạm dừng** | `play_pause` | Gửi phím media cho trình phát đang hoạt động trên Windows. |
+| **Remote Desktop** | `open_remote_desktop` | Mở hộp thoại Remote Desktop Connection để bạn chọn máy cần kết nối. |
+| **Hiện desktop** | `show_desktop` | Gửi `Win + D` để hiện desktop hoặc khôi phục cửa sổ. |
+| **File Explorer** | `open_explorer` | Mở File Explorer. |
+| **Khóa máy** | `lock_pc` | Giữ nút 0,7 giây để khóa phiên Windows đang đăng nhập. |
 
 Nút đang gửi lệnh hiện **Đang gửi…**, sau đó đổi màu theo kết quả. Trạng thái mic, loa và phần trăm âm lượng cập nhật khi kết nối, sau khi bấm và định kỳ khi bảng điều khiển đang mở.
 
@@ -33,9 +33,50 @@ Nút đang gửi lệnh hiện **Đang gửi…**, sau đó đổi màu theo k�
 4. Kết nối Android và PC vào cùng mạng Wi-Fi. Dùng camera hoặc Google Lens quét mã QR trong cửa sổ **Touch Macro Pad** rồi mở liên kết. Ở lần ghép nối đầu tiên, nhập mã 6 chữ số bên dưới mã QR.
 5. Bấm các nút để thử. Dùng menu trình duyệt để thêm trang vào màn hình chính và lần sau mở từ biểu tượng đó. Trình duyệt nhớ ghép nối tối đa 30 ngày với cùng địa chỉ và cổng. Đóng cửa sổ **Touch Macro Pad** để dừng máy chủ.
 
+## Chỉnh nút trên PC
+
+Mở [Chỉnh nút](http://127.0.0.1:8765/edit) trên PC đang chạy Touch Macro Pad. Nếu dùng cổng khác, mở đường dẫn **Chỉnh nút trên PC** in trong cửa sổ chạy ứng dụng.
+
+1. Bấm **Thêm nút**, tìm và chọn một ứng dụng Windows đã cài, rồi đặt tên nút. Bạn cũng có thể chọn thao tác có sẵn, mở thư mục hoặc gửi phím tắt.
+2. Chọn nút trong danh sách để sửa hoặc xóa. Kéo tay nắm bên trái để đổi thứ tự, hoặc dùng hai nút mũi tên trong phần chi tiết.
+3. Bấm **Lưu thay đổi**. Ứng dụng ghi vào `pad.config.json` và bảng trên Realme tự cập nhật.
+
 ## Đổi thư mục dự án
 
 Mở [pad.config.json](pad.config.json) trên PC và đổi `projectFolder`. Giá trị mặc định `.` mở thư mục Touch Macro Pad. Có thể dùng đường dẫn tuyệt đối, ví dụ `"D:/Projects/My Project"`, hoặc đường dẫn tương đối tính từ thư mục Touch Macro Pad. Thay đổi có hiệu lực ở lần bấm tiếp theo.
+
+## Tự chỉnh bảng nút
+
+Danh sách `buttons` trong [pad.config.json](pad.config.json) là toàn bộ bảng. Thêm hoặc xóa mục để thay số nút, sửa `label` để đổi tên và đổi thứ tự các mục để di chuyển nút. Bảng trên điện thoại tự cập nhật sau khi bạn lưu file. Nếu JSON có lỗi, bảng hiện lỗi và tiếp tục dùng bản lưu hợp lệ gần nhất.
+
+Dùng `action` để gọi một thao tác có sẵn trong bảng trên hoặc một thao tác bạn định nghĩa trong `actions`. Bạn cũng có thể khai báo `type` và các tùy chọn trực tiếp trên nút. `icon` là ký hiệu tùy chọn hiển thị trên nút.
+
+```json
+{
+  "actions": {
+    "word": { "type": "open_app", "path": "WINWORD.EXE" },
+    "chrome": { "type": "open_app", "path": "chrome.exe" }
+  },
+  "buttons": [
+    { "label": "Word", "icon": "W", "action": "word" },
+    { "label": "Chrome", "action": "chrome" },
+    { "label": "Firefox", "type": "open_app", "path": "firefox.exe" },
+    { "label": "Trang công việc", "type": "open_url", "url": "https://example.com" },
+    { "label": "Mic Discord", "type": "hotkey", "keys": "Ctrl+Shift+M" },
+    { "label": "Khóa PC", "action": "lock_pc" }
+  ]
+}
+```
+
+| Loại | Tùy chọn |
+| --- | --- |
+| `open_app` | Dùng `path` tới file `.exe` hoặc tên `.exe` có trong PATH hay đã được Windows đăng ký. Có thể thêm `"args": ["D:/Projects/My Project"]` để mở sẵn một file hoặc truyền đối số cho ứng dụng. |
+| `open_folder` | Dùng `path` tới thư mục. |
+| `open_rdp` | Dùng `path` tới file kết nối `.rdp` đã lưu. |
+| `open_url` | Dùng `url` bắt đầu bằng `http://` hoặc `https://`. |
+| `hotkey` | Dùng `keys`, ví dụ `F5`, `Ctrl+Shift+M` hoặc `Win+D`. Phím thường được gửi tới cửa sổ hiện hành trên PC. |
+
+Đường dẫn tương đối tính từ thư mục Touch Macro Pad. Nút dùng `lock_pc` cần giữ 0,7 giây. Bạn có thể dùng `"buttons": []` để bắt đầu với bảng trống. Cấu hình cũ dùng `buttons` dạng đối tượng và `extraButtons` vẫn đọc được.
 
 ## Đánh thức PC từ Sleep
 
