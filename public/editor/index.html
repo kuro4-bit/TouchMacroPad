@@ -46,7 +46,10 @@
           <p id="no-selection" class="empty">Chọn một nút để chỉnh sửa.</p>
           <form id="button-form" hidden>
             <div class="name-fields">
-              <label>Tên hiển thị<input id="label-input" autocomplete="off"></label>
+              <div>
+                <label>Tên hiển thị<input id="label-input" autocomplete="off" aria-required="true"></label>
+                <p id="field-error" class="field-error" hidden></p>
+              </div>
               <label>Biểu tượng<input id="icon-input" autocomplete="off" placeholder="Tùy chọn"></label>
             </div>
             <label>Thao tác

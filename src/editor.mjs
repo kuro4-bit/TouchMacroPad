@@ -33,7 +33,7 @@ export async function createEditor({ file, listApps = readInstalledApps } = {}) 
     try {
       configureButtons(next);
     } catch (error) {
-      json(response, 400, { error: error.message });
+      json(response, 400, { error: error.message, issue: error.issue });
       return;
     }
     const saved = await writePadConfig(next, snapshot.revision, file);
@@ -47,7 +47,7 @@ export async function createEditor({ file, listApps = readInstalledApps } = {}) 
   return async function editor(request, response, json) {
     const page = request.method === "GET" && pages.get(request.url === "/edit/" ? "/edit" : request.url);
     if (page) {
-      response.writeHead(200, { "Content-Type": page.type });
+      response.writeHead(200, { "Content-Type": page.type, "Cache-Control": "no-cache" });
       response.end(page.contents);
       return;
     }

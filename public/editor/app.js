@@ -4,6 +4,7 @@ const list = document.getElementById("button-list");
 const rowTemplate = document.getElementById("list-row").content.firstElementChild;
 const form = document.getElementById("button-form");
 const labelInput = document.getElementById("label-input");
+const fieldError = document.getElementById("field-error");
 const iconInput = document.getElementById("icon-input");
 const typeInput = document.getElementById("action-type");
 const referenceInput = document.getElementById("action-reference");
@@ -31,12 +32,14 @@ let revision;
 let builtins = new Map();
 let named = new Set();
 let apps = [];
+const appNameCounts = new Map();
 let appError = "";
 let appsLoading = true;
 let dirty = false;
 let busy = false;
 let drag;
 let dropRow;
+let invalidInput;
 
 const current = () => items[selected];
 const appKey = (app) => app.type === "open_start_app" ? app.appId : app.path?.toLowerCase();
@@ -60,7 +63,8 @@ function markDirty() {
 }
 
 function draft(spec) {
-  const mode = spec.type === "open_start_app" ? "installed" : spec.type === "builtin" ? "reference" : spec.type || "reference";
+  const installed = spec.type === "open_start_app" || (spec.type === "open_app" && spec.editorMode === "installed");
+  const mode = installed ? "installed" : spec.type === "builtin" ? "reference" : spec.type || "reference";
   return { spec: { ...spec }, mode };
 }
 
@@ -75,7 +79,7 @@ function describe({ spec, mode }) {
 }
 
 function writeRow(row, item) {
-  const name = item.spec.label || "Nút mới";
+  const name = item.spec.label?.trim() || "Nút mới";
   const action = describe(item);
   row.querySelector(".row-icon").textContent = item.spec.icon || "↗";
   row.querySelector(".row-name").textContent = name;
@@ -123,7 +127,11 @@ function renderApps() {
   const selectedKey = appKey(item.spec);
   const filter = appSearch.value.toLocaleLowerCase().trim();
   const visible = apps.filter((app) => app.name.toLocaleLowerCase().includes(filter));
-  appPicker.replaceChildren(...visible.map((app) => new Option(app.name, appKey(app))));
+  appPicker.replaceChildren(...visible.map((app) => {
+    const duplicate = appNameCounts.get(app.name.trim().toLocaleLowerCase()) > 1;
+    const name = duplicate ? app.name + " · " + (app.path || app.appId) : app.name;
+    return new Option(name, appKey(app));
+  }));
   if (selectedKey && !visible.some((app) => appKey(app) === selectedKey)) {
     appPicker.add(new Option(describe(item), selectedKey));
   }
@@ -132,13 +140,66 @@ function renderApps() {
     appError || (visible.length ? "" : "Không tìm thấy ứng dụng phù hợp.");
 }
 
+function errorTarget(item) {
+  const { field, reason, message } = item.issue;
+  if (field === "label") return [labelInput, reason === "required"
+    ? "Nhập tên hiển thị cho nút này." : "Tên hiển thị có ký tự không hợp lệ."];
+  if (field === "icon") return [iconInput, "Nhập một ký hiệu, hoặc để trống để dùng biểu tượng mặc định."];
+  if (field === "action" && item.mode === "reference") return [referenceInput, "Chọn một thao tác cho nút này."];
+  if ((field === "path" || field === "appId") && item.mode === "installed") {
+    return [appPicker.options.length ? appPicker : appSearch, "Chọn một ứng dụng trong danh sách."];
+  }
+  if (field === "args" && item.mode === "open_app") return [argsInput, message];
+  if (fields[item.mode]?.key === field) {
+    const missing = {
+      open_app: "Nhập đường dẫn đến ứng dụng .exe.",
+      open_folder: "Nhập đường dẫn thư mục.",
+      open_rdp: "Nhập đường dẫn tới file .rdp.",
+      open_url: "Nhập địa chỉ trang web, ví dụ https://github.com/.",
+      hotkey: "Nhập tổ hợp phím, ví dụ Ctrl+Shift+M.",
+    };
+    return [valueInput, reason === "required" ? missing[item.mode] : message];
+  }
+  return [typeInput, message];
+}
+
+function renderFieldError() {
+  if (invalidInput) {
+    invalidInput.removeAttribute("aria-invalid");
+    invalidInput.removeAttribute("aria-describedby");
+    invalidInput = undefined;
+  }
+  const item = current();
+  fieldError.hidden = !item?.issue;
+  fieldError.textContent = "";
+  if (item?.issue) {
+    const [input, problem] = errorTarget(item);
+    invalidInput = input;
+    (input.closest("label") || input).after(fieldError);
+    fieldError.textContent = problem;
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", "field-error");
+  }
+}
+
+function clearFieldError(...fieldsToClear) {
+  const item = current();
+  if (item.issue && (!fieldsToClear.length || fieldsToClear.includes(item.issue.field))) {
+    delete item.issue;
+    renderFieldError();
+  }
+}
+
 function renderDetails() {
   const item = current();
   form.hidden = !item;
   document.getElementById("no-selection").hidden = Boolean(item);
   document.getElementById("move-controls").hidden = !item;
   document.getElementById("selection-number").textContent = item ? `Nút ${selected + 1} / ${items.length}` : "";
-  if (!item) return;
+  if (!item) {
+    renderFieldError();
+    return;
+  }
   moveUp.disabled = selected === 0;
   moveDown.disabled = selected === items.length - 1;
   labelInput.value = item.spec.label ?? "";
@@ -157,11 +218,12 @@ function renderDetails() {
     valueInput.value = item.spec[field.key] ?? "";
     argsInput.value = (item.spec.args ?? []).join("\n");
   }
+  renderFieldError();
 }
 
 function selectItem(index, reveal = false) {
+  if (selected !== index) appSearch.value = "";
   selected = index;
-  appSearch.value = "";
   renderList();
   renderDetails();
   if (reveal) list.children[selected]?.scrollIntoView({ block: "nearest" });
@@ -253,7 +315,7 @@ list.addEventListener("pointercancel", stopDrag);
 list.addEventListener("lostpointercapture", stopDrag);
 
 document.getElementById("add").addEventListener("click", () => {
-  items.push({ mode: "installed", spec: { label: "", type: "open_app", path: "" } });
+  items.push({ mode: "installed", spec: { label: "", type: "open_app", path: "", editorMode: "installed" } });
   markDirty();
   selectItem(items.length - 1, true);
   labelInput.focus();
@@ -273,12 +335,14 @@ function identity(spec) {
 
 labelInput.addEventListener("input", () => {
   current().spec.label = labelInput.value;
+  clearFieldError("label");
   markDirty();
   updateSelectedRow();
 });
 iconInput.addEventListener("input", () => {
   if (iconInput.value.trim()) current().spec.icon = iconInput.value;
   else delete current().spec.icon;
+  clearFieldError("icon");
   markDirty();
   updateSelectedRow();
 });
@@ -287,14 +351,20 @@ typeInput.addEventListener("change", () => {
   const next = typeInput.value;
   const old = item.spec;
   item.mode = next;
-  if (next === "installed" || next === "open_app") {
-    item.spec = { ...identity(old), type: "open_app", path: old.path ?? "" };
+  if (next === "installed") {
+    const installed = old.type === "open_start_app"
+      || (old.type === "open_app" && (old.editorMode === "installed" || apps.some((app) => appKey(app) === appKey(old))));
+    item.spec = installed ? { ...old, editorMode: "installed" }
+      : { ...identity(old), type: "open_app", path: "", editorMode: "installed" };
+  } else if (next === "open_app") {
+    item.spec = { ...identity(old), type: "open_app", path: old.type === "open_app" ? old.path ?? "" : "" };
     if (old.type === "open_app" && old.args) item.spec.args = old.args;
   } else if (next === "reference") {
     item.spec = { ...identity(old), action: "" };
   } else {
     item.spec = { ...identity(old), type: next, [fields[next].key]: "" };
   }
+  clearFieldError();
   markDirty();
   updateSelectedRow();
   renderDetails();
@@ -305,39 +375,55 @@ referenceInput.addEventListener("change", () => {
   const action = referenceInput.value.slice(colon + 1);
   const type = referenceInput.value.startsWith("builtin:") ? { type: "builtin" } : {};
   item.spec = { ...identity(item.spec), ...type, action };
+  clearFieldError("action");
   markDirty();
   updateSelectedRow();
 });
-appSearch.addEventListener("input", renderApps);
+appSearch.addEventListener("input", () => {
+  renderApps();
+  renderFieldError();
+});
 appPicker.addEventListener("change", () => {
   const item = current();
   const app = apps.find((candidate) => appKey(candidate) === appPicker.value);
   if (!app) return;
   const { name, ...action } = app;
   const previous = item.spec;
-  item.spec = { ...identity(previous), ...action };
+  item.spec = { ...identity(previous), ...action, editorMode: "installed" };
   if (previous.args && appKey(previous) === appKey(app)) item.spec.args = previous.args;
-  if (!item.spec.label?.trim()) item.spec.label = "Mở " + name;
+  else clearFieldError("args");
+  if (!item.spec.label?.trim()) {
+    item.spec.label = "Mở " + name;
+    clearFieldError("label");
+  }
   labelInput.value = item.spec.label;
+  clearFieldError("path", "appId");
   markDirty();
   updateSelectedRow();
 });
 valueInput.addEventListener("input", () => {
   const item = current();
   item.spec[fields[item.mode].key] = valueInput.value;
+  clearFieldError(fields[item.mode].key);
   markDirty();
   updateSelectedRow();
 });
 argsInput.addEventListener("input", () => {
   if (argsInput.value) current().spec.args = argsInput.value.split("\n");
   else delete current().spec.args;
+  clearFieldError("args");
   markDirty();
 });
 
 async function request(path, options) {
-  const response = await fetch(path, options);
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "Không đọc được cấu hình.");
+  let response, data;
+  try {
+    response = await fetch(path, options);
+    data = await response.json();
+  } catch {
+    throw new Error("Mất kết nối với Touch Macro Pad. Kiểm tra ứng dụng trên PC rồi thử lại.");
+  }
+  if (!response.ok) throw Object.assign(new Error(data.error || "Không đọc được cấu hình."), { issue: data.issue });
   return data;
 }
 
@@ -373,6 +459,7 @@ saveButton.addEventListener("click", async () => {
   busy = true;
   controls();
   message("Đang lưu…");
+  let focusError = false;
   try {
     const data = await request("/edit/config", {
       method: "POST",
@@ -383,10 +470,19 @@ saveButton.addEventListener("click", async () => {
     dirty = false;
     message("Đã lưu. Bảng trên Realme sẽ tự cập nhật.", "saved");
   } catch (error) {
-    message(error.message, "error");
+    const index = error.issue?.index;
+    if (Number.isInteger(index) && items[index]) {
+      items[index].issue = error.issue;
+      selectItem(index, true);
+      message(`Kiểm tra thông tin của nút ${index + 1}.`, "error");
+      focusError = true;
+    } else {
+      message(error.message, "error");
+    }
   } finally {
     busy = false;
     controls();
+    if (focusError) invalidInput?.focus();
   }
 });
 window.addEventListener("beforeunload", (event) => {
@@ -396,10 +492,19 @@ window.addEventListener("beforeunload", (event) => {
 });
 
 void load();
-request("/edit/apps").then((data) => { apps = data.apps; }).catch((error) => {
+request("/edit/apps").then((data) => {
+  apps = data.apps;
+  for (const app of apps) {
+    const name = app.name.trim().toLocaleLowerCase();
+    appNameCounts.set(name, (appNameCounts.get(name) ?? 0) + 1);
+  }
+}).catch((error) => {
   appError = error.message;
 }).finally(() => {
   appsLoading = false;
   if (!drag) renderList();
-  if (current()?.mode === "installed") renderApps();
+  if (current()?.mode === "installed") {
+    renderApps();
+    renderFieldError();
+  }
 });

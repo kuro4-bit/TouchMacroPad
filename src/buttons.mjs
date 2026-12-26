@@ -22,10 +22,15 @@ const namedKeys = new Map([
   ["PRINTSCREEN", 0x2C], ["INSERT", 0x2D], ["DELETE", 0x2E],
 ]);
 
+function fieldError(field, message, reason = "invalid") {
+  return Object.assign(new Error(message), { field, reason });
+}
+
 function requiredText(value, field) {
-  if (typeof value !== "string" || !value.trim() || value.includes("\0")) {
-    throw new Error(field + " phải là văn bản có nội dung.");
+  if (typeof value !== "string" || !value.trim()) {
+    throw fieldError(field, field + " phải là văn bản có nội dung.", "required");
   }
+  if (value.includes("\0")) throw fieldError(field, field + " có ký tự không hợp lệ.");
   return value.trim();
 }
 
@@ -34,42 +39,43 @@ function parseHotkey(value) {
   const key = names.pop();
   const prefix = names.map((name) => modifiers.get(name));
   if (prefix.includes(undefined) || new Set(prefix).size !== prefix.length) {
-    throw new Error("Dùng Ctrl, Alt, Shift hoặc Win trước phím chính, ví dụ Ctrl+Shift+M.");
+    throw fieldError("keys", "Dùng Ctrl, Alt, Shift hoặc Win trước phím chính, ví dụ Ctrl+Shift+M.");
   }
   const functionKey = /^F([1-9]|1\d|2[0-4])$/.exec(key);
   const code = /^[A-Z0-9]$/.test(key)
     ? key.charCodeAt(0)
     : functionKey ? 0x6F + Number(functionKey[1]) : namedKeys.get(key);
   if (code === undefined) {
-    throw new Error("Phím chính có thể là chữ, số, F1–F24 hoặc tên phím như Enter hay Left.");
+    throw fieldError("keys", "Phím chính có thể là chữ, số, F1–F24 hoặc tên phím như Enter hay Left.");
   }
   return [...prefix, code];
 }
 
 function parseWebUrl(value) {
+  const address = requiredText(value, "url");
   let url;
   try {
-    url = new URL(requiredText(value, "url"));
+    url = new URL(address);
   } catch {
-    throw new Error("url phải là địa chỉ đầy đủ, ví dụ https://example.com.");
+    throw fieldError("url", "Nhập địa chỉ trang web đầy đủ, ví dụ https://example.com.");
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error("url phải bắt đầu bằng http:// hoặc https://.");
+    throw fieldError("url", "Địa chỉ trang web phải bắt đầu bằng http:// hoặc https://.");
   }
   return url.href;
 }
 
 function customAction(spec, handlers) {
   if (!spec || typeof spec !== "object" || Array.isArray(spec)) {
-    throw new Error("Thao tác phải chứa type và các tùy chọn.");
+    throw fieldError("type", "Chọn loại thao tác cho nút.");
   }
   switch (spec.type) {
     case "open_app": {
       const path = requiredText(spec.path, "path");
-      if (!/\.exe$/i.test(path)) throw new Error("path phải trỏ tới một ứng dụng .exe.");
+      if (!/\.exe$/i.test(path)) throw fieldError("path", "Nhập đường dẫn tới ứng dụng .exe.");
       const args = Object.hasOwn(spec, "args") ? spec.args : [];
       if (!Array.isArray(args) || args.some((arg) => typeof arg !== "string" || arg.includes("\0"))) {
-        throw new Error("args phải là một danh sách chuỗi.");
+        throw fieldError("args", "Đối số phải là văn bản, mỗi dòng một đối số.");
       }
       return () => handlers.openApp(path, args);
     }
@@ -80,13 +86,13 @@ function customAction(spec, handlers) {
     case "open_start_app": {
       const appId = requiredText(spec.appId, "appId");
       if (!/^[a-z0-9._!{}-]{1,128}$/i.test(appId)) {
-        throw new Error("appId phải là mã của ứng dụng trong menu Start.");
+        throw fieldError("appId", "Chọn lại một ứng dụng trong danh sách.");
       }
       return () => handlers.openStartApp(appId);
     }
     case "open_rdp": {
       const path = requiredText(spec.path, "path");
-      if (!/\.rdp$/i.test(path)) throw new Error("path phải trỏ tới một file .rdp.");
+      if (!/\.rdp$/i.test(path)) throw fieldError("path", "Nhập đường dẫn tới file Remote Desktop .rdp.");
       return () => handlers.openRdp(path);
     }
     case "open_url": {
@@ -98,7 +104,7 @@ function customAction(spec, handlers) {
       return () => handlers.hotkey(codes);
     }
     default:
-      throw new Error("Loại thao tác chưa được hỗ trợ.");
+      throw fieldError("type", "Loại thao tác chưa được hỗ trợ.");
   }
 }
 
@@ -112,15 +118,17 @@ function configSection(config, name) {
 
 function resolveButton(spec, slot, builtins, catalog, handlers) {
   if (typeof spec === "string") {
+    requiredText(spec, "action");
     const action = catalog.get(spec);
     if (action) return { action, binding: null };
     if (Object.hasOwn(builtins, spec)) return { action: builtins[spec], binding: spec };
-    throw new Error("Không tìm thấy thao tác “" + spec + "”.");
+    throw fieldError("action", "Không tìm thấy thao tác “" + spec + "”.");
   }
   if (spec?.type === "builtin") {
     const target = Object.hasOwn(spec, "action") ? spec.action : slot;
-    if (typeof target !== "string" || !Object.hasOwn(builtins, target)) {
-      throw new Error("action phải là tên một thao tác mặc định.");
+    requiredText(target, "action");
+    if (!Object.hasOwn(builtins, target)) {
+      throw fieldError("action", "Chọn một thao tác mặc định có trong danh sách.");
     }
     return { action: builtins[target], binding: target };
   }
@@ -163,7 +171,7 @@ export function configureButtons(config, builtins = windowsActions, handlers = c
   const bindings = {};
   const buttons = [];
 
-  function addButton(id, entry, location, appearance) {
+  function addButton(id, entry, location, appearance, index) {
     try {
       const label = requiredText(entry?.label, "label");
       const icon = Object.hasOwn(entry, "icon") ? requiredText(entry.icon, "icon") : undefined;
@@ -173,12 +181,17 @@ export function configureButtons(config, builtins = windowsActions, handlers = c
       bindings[id] = binding;
       buttons.push({ id, label, icon, appearance: appearance ?? binding });
     } catch (error) {
-      throw new Error("pad.config.json, " + location + ": " + error.message);
+      const invalid = new Error("pad.config.json, " + location + ": " + error.message);
+      if (Number.isInteger(index) && error.field) {
+        invalid.issue = { index, field: error.field, reason: error.reason, message: error.message };
+      }
+      throw invalid;
     }
   }
 
   if (Array.isArray(config.buttons)) {
-    config.buttons.forEach((entry, index) => addButton("button_" + (index + 1), entry, "buttons[" + index + "]"));
+    config.buttons.forEach((entry, index) =>
+      addButton("button_" + (index + 1), entry, "buttons[" + index + "]", undefined, index));
   } else {
     for (const args of legacyButtonEntries(config, builtins)) addButton(...args);
   }

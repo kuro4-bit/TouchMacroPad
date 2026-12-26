@@ -98,6 +98,8 @@ input, select, textarea {
 input, select { min-height: 38px; }
 textarea { resize: vertical; }
 input::placeholder { color: #8496b1; }
+form [aria-invalid="true"] { border-color: #f18a8d; }
+.field-error { margin-top: 5px; color: #ffb7b4; font-size: 12px; }
 .field-group { display: grid; gap: 7px; }
 .field-group select[size] { margin-top: 0; padding: 3px; }
 .field-group select[size] option { padding: 4px 7px; border-radius: 5px; }
